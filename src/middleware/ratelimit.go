@@ -55,15 +55,32 @@ func Ratelimit() gin.HandlerFunc {
 
 		// subtract 1 from the value after 1 minute if the value exists and is greater than 0
 		time.AfterFunc(time.Minute, func() {
-			val, ok := ipMap.Load(ip)
-			if ok && val.(int) > 0 {
-				ipMap.Store(ip, val.(int)-1)
-			}
-
-			// if the value is 0, delete the entry from the map
-			if val.(int) == 0 {
-				ipMap.Delete(ip)
-			}
+			decrementIP(ip)
 		})
+	}
+}
+
+// decrementIP lowers the request count of ip and removes the entry once it is
+// zero. The timer may run after another timer already removed the entry, or
+// after a value of another type was stored, so missing or unexpected values
+// are ignored instead of panicking.
+func decrementIP(ip string) {
+	val, ok := ipMap.Load(ip)
+	if !ok {
+		return
+	}
+
+	count, ok := val.(int)
+	if !ok {
+		return
+	}
+
+	if count > 0 {
+		ipMap.Store(ip, count-1)
+	}
+
+	// if the value is 0, delete the entry from the map
+	if count == 0 {
+		ipMap.Delete(ip)
 	}
 }
